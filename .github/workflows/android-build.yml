@@ -42,13 +42,51 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build debug APK
+      # Uses the NEW_SIGNING_* secrets from the old repository's new-app setup.
+      # Add the same secret values to this repository's Actions secrets.
+      - name: Configure permanent APK signing
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.NEW_SIGNING_KEY_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.NEW_SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.NEW_SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.NEW_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -e
+          test -n "$SIGNING_KEY_BASE64" || (echo "Missing NEW_SIGNING_KEY_BASE64 Actions secret"; exit 1)
+          test -n "$SIGNING_KEY_ALIAS" || (echo "Missing NEW_SIGNING_KEY_ALIAS Actions secret"; exit 1)
+          test -n "$SIGNING_STORE_PASSWORD" || (echo "Missing NEW_SIGNING_STORE_PASSWORD Actions secret"; exit 1)
+          test -n "$SIGNING_KEY_PASSWORD" || (echo "Missing NEW_SIGNING_KEY_PASSWORD Actions secret"; exit 1)
+          echo "$SIGNING_KEY_BASE64" | base64 --decode > android/app/wazaif-plus-release-key.jks
+          test -s android/app/wazaif-plus-release-key.jks
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "signingConfigs {" not in s:
+              s = s.replace("android {", """android {
+              signingConfigs {
+                  permanent {
+                      storeFile file("wazaif-plus-release-key.jks")
+                      storePassword System.getenv("SIGNING_STORE_PASSWORD")
+                      keyAlias System.getenv("SIGNING_KEY_ALIAS")
+                      keyPassword System.getenv("SIGNING_KEY_PASSWORD")
+                  }
+              }
+          """, 1)
+          if "debug { signingConfig signingConfigs.permanent }" not in s:
+              s = s.replace("buildTypes {", """buildTypes {
+                  debug { signingConfig signingConfigs.permanent }
+          """, 1)
+          p.write_text(s)
+          PY
+
+      - name: Build signed APK
         working-directory: android
         run: ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: wazaif-plus-debug-apk
+          name: wazaif-plus-signed-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
