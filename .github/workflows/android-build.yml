@@ -19,7 +19,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -42,8 +41,7 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      # Uses the NEW_SIGNING_* secrets from the old repository's new-app setup.
-      # Add the same secret values to this repository's Actions secrets.
+      # Uses the NEW_SIGNING_* secrets configured in this repository.
       - name: Configure permanent APK signing
         env:
           SIGNING_KEY_BASE64: ${{ secrets.NEW_SIGNING_KEY_BASE64 }}
