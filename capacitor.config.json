@@ -1,0 +1,6 @@
+{
+  "appId": "com.wazaifplus.app",
+  "appName": "Wazaif Plus",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
